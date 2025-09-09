@@ -40,17 +40,12 @@ def calculate_response_hash(response_text: str):
     return sha256(response_text.encode("utf-8")).hexdigest()
 
 
-def process_response_stream(response, calculate_hash=False):
-    """Process streaming response and optionally calculate hash"""
+def process_response_stream(response):
+    """Process streaming response"""
     chat_id = None
     response_text = ""
-    h = sha256() if calculate_hash else None
 
     for line in response.iter_lines():
-        if calculate_hash:
-            # Add newline byte to restore line terminator removed by iter_lines() for accurate hash calculation
-            h.update(line + b"\n")
-
         line_str = line.decode("utf-8")
         response_text += line_str + "\n"
 
@@ -64,8 +59,6 @@ def process_response_stream(response, calculate_hash=False):
 
     result = {"chat_id": chat_id, "response_text": response_text}
     print(">>>", result)
-    if calculate_hash:
-        result["response_hash"] = h.hexdigest()
 
     return result
 
@@ -141,8 +134,8 @@ def verify_signature_for_chat(
         print(f"Failed to get signature: {sig_response.status_code}")
 
 
-def example_streaming_direct():
-    """Example 1: Streaming request with pre-calculated hash"""
+def example_streaming_request():
+    """Example 1: Streaming request"""
 
     # Streaming request payload
     request_body = {
@@ -154,51 +147,7 @@ def example_streaming_direct():
     request_body_str = json.dumps(request_body)
     calculated_hash = calculate_request_hash(request_body_str)
 
-    print("=== Example 1: Streaming request with pre-calculated hash ===")
-    print(f"Calculated request hash: {calculated_hash}")
-
-    response = requests.post(
-        f"{BASE_URL}/v1/chat/completions",
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {API_KEY}",
-            "X-Request-Hash": calculated_hash,
-        },
-        data=request_body_str,
-        stream=True,
-    )
-
-    result = process_response_stream(response, calculate_hash=True)
-    chat_id = result["chat_id"]
-    response_hash = result["response_hash"]
-
-    print(f"Chat ID: {chat_id}")
-    print(f"Calculated response hash: {response_hash}")
-
-    # Verify signature
-    verify_signature_for_chat(
-        chat_id,
-        calculated_hash,
-        response_hash,
-        "Streaming with X-Request-Hash",
-    )
-
-
-def example_streaming_routed():
-    """Example 2: Streaming request without hash header"""
-
-    # Streaming request payload
-    request_body = {
-        "model": MODEL,
-        "messages": [{"role": "user", "content": "Hello, how are you?"}],
-        "stream": True,
-        "max_tokens": 1,
-    }
-    request_body_str = json.dumps(request_body)
-    calculated_hash = calculate_request_hash(request_body_str)
-
-    print("\n=== Example 2: Streaming request without hash (let server calculate) ===")
-    print(f"Calculated request hash: {calculated_hash}")
+    print("\n=== Example 1: Streaming request without hash (let server calculate) ===")
 
     response = requests.post(
         f"{BASE_URL}/v1/chat/completions",
@@ -210,7 +159,7 @@ def example_streaming_routed():
         stream=True,
     )
 
-    result = process_response_stream(response, calculate_hash=False)
+    result = process_response_stream(response)
     chat_id = result["chat_id"]
     response_text = result["response_text"]
     response_hash = calculate_response_hash(response_text)
@@ -227,8 +176,8 @@ def example_streaming_routed():
     )
 
 
-def example_non_streaming_direct():
-    """Example 3: Non-streaming request with pre-calculated hash"""
+def example_non_streaming_request():
+    """Example 2: Non-streaming request"""
 
     # Non-streaming request payload
     request_body = {
@@ -240,49 +189,7 @@ def example_non_streaming_direct():
     request_body_str = json.dumps(request_body)
     calculated_hash = calculate_request_hash(request_body_str)
 
-    print("\n=== Example 3: Non-streaming request with pre-calculated hash ===")
-    print(f"Calculated request hash: {calculated_hash}")
-
-    response = requests.post(
-        f"{BASE_URL}/v1/chat/completions",
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {API_KEY}",
-            "X-Request-Hash": calculated_hash,
-        },
-        data=request_body_str,
-    )
-
-    result = process_response_non_stream(response)
-    chat_id = result["chat_id"]
-    response_hash = result["response_hash"]
-
-    print(f"Chat ID: {chat_id}")
-    print(f"Calculated response hash: {response_hash}")
-
-    # Verify signature
-    verify_signature_for_chat(
-        chat_id,
-        calculated_hash,
-        response_hash,
-        "Non-streaming with X-Request-Hash",
-    )
-
-
-def example_non_streaming_routed():
-    """Example 4: Non-streaming request without hash header"""
-
-    # Non-streaming request payload
-    request_body = {
-        "model": MODEL,
-        "messages": [{"role": "user", "content": "Hello, how are you?"}],
-        "stream": False,
-        "max_tokens": 1,
-    }
-    request_body_str = json.dumps(request_body)
-    calculated_hash = calculate_request_hash(request_body_str)
-
-    print("\n=== Example 4: Non-streaming request without hash ===")
+    print("\n=== Example 2: Non-streaming request without hash ===")
     print(f"Calculated request hash: {calculated_hash}")
 
     response = requests.post(
@@ -311,10 +218,8 @@ def example_non_streaming_routed():
 
 
 def main():
-    example_streaming_direct()
-    example_streaming_routed()
-    example_non_streaming_direct()
-    example_non_streaming_routed()
+    example_streaming_request()
+    example_non_streaming_request()
 
 
 if __name__ == "__main__":
